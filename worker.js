@@ -102,7 +102,8 @@ function handle(line) {
 }
 
 // 웹 요청 하나를 펫에게 보내고 대답 받기 (펫은 한 번에 하나씩 대답해요)
-const ask = (m, p, a) => locked('req', async () => {
+// guest = 휴대폰의 로그인 표시. 휴대폰 요청이면 로그인은 휴대폰이 따로 기억해요
+const ask = (m, p, a, guest) => locked('req', async () => {
   if (!alive) throw new Error('연결 안 됨');
   const g = gen;
   rid = rid % 255 + 1;
@@ -110,13 +111,17 @@ const ask = (m, p, a) => locked('req', async () => {
   answer.catch(() => {});
   const timer = setTimeout(() => resp && resp.no(new Error('대답 없음')), 300000);
   try {
-    await chunks('Q', enc.encode(JSON.stringify({ i: rid, m, p, a, c: cookie })), g);
+    await chunks('Q', enc.encode(JSON.stringify({ i: rid, m, p, a, c: guest === undefined ? cookie : guest })), g);
     const r = await answer, heads = [];
+    let given;
     for (const [k, v] of r.head.h || []) {
-      if (k === 'Set-Cookie') { cookie = v.split(';')[0]; postMessage({ t: 'cookie', v: cookie }); }
+      if (k === 'Set-Cookie') {
+        given = v.split(';')[0];
+        if (guest === undefined) { cookie = given; postMessage({ t: 'cookie', v: cookie }); given = undefined; }
+      }
       else heads.push([k, v]);
     }
-    return { code: r.head.c, type: r.head.t, heads, body: r.body };
+    return { code: r.head.c, type: r.head.t, heads, cookie: given, body: r.body };
   } finally { clearTimeout(timer); resp = null; }
 });
 
@@ -197,7 +202,7 @@ onmessage = async ev => {
   if (m.t === 'start') { pet = m.pet; cookie = m.cookie || ''; run(); return; }
   if (m.t === 'req') {
     const out = ev.ports[0];
-    try { const r = await ask(m.m, m.p, m.a); out.postMessage(r, [r.body.buffer]); }
+    try { const r = await ask(m.m, m.p, m.a, m.remote ? m.c : undefined); out.postMessage(r, [r.body.buffer]); }
     catch (e) { out.postMessage({ error: true }); }
   }
 };

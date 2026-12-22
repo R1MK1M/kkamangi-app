@@ -1,8 +1,8 @@
 // 펫의 웹 페이지가 보내는 요청을 가로채서, USB를 잡고 있는 웹앱 화면에 넘겨 줘요.
 'use strict';
 const BASE = new URL('./', self.location).pathname;
-const FILES = ['', 'index.html', 'app.js', 'worker.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-const CACHE = 'pet-app-2';
+const FILES = ['', 'index.html', 'app.js', 'worker.js', 'link.js', 'qr.js', 'signal.gs', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'pet-app-3';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => BASE + f))).then(() => self.skipWaiting()));
@@ -18,7 +18,7 @@ const tabOf = url => {                    // /pet/<화면 번호>/ 에서 화면
     return m ? { tab: m[1], rest: '/' + m[2] } : null;
   } catch (e) { return null; }
 };
-const page = (code, text) => new Response(`<!DOCTYPE html><meta charset="utf-8"><body style="font-family:sans-serif;background:#111;color:#eee;padding:24px"><p>${text}</p>`,
+const page = (code, text) => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><body style="font-family:sans-serif;background:#111;color:#eee;padding:24px"><p>${text}</p>`,
   { status: code, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 
 async function toPet(req, tab, path) {
