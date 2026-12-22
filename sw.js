@@ -2,7 +2,7 @@
 'use strict';
 const BASE = new URL('./', self.location).pathname;
 const FILES = ['', 'index.html', 'app.js', 'worker.js', 'link.js', 'qr.js', 'signal.gs', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-const CACHE = 'pet-app-4';
+const CACHE = 'pet-app-5';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => BASE + f))).then(() => self.skipWaiting()));

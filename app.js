@@ -111,7 +111,7 @@ function visit(d) {
   document.title = name;
   guest = visitPet({
     secret: d.s, id: d.id,
-    onState: (s, n) => {
+    onState: (s, n, slow) => {
       if (n && n !== name) {
         name = document.title = n;
         store.set('doors', JSON.stringify(doors().map(x => x.s === d.s ? { ...x, n } : x)));
@@ -119,11 +119,11 @@ function visit(d) {
       if (s === 'on' && !opened) openPet();      // 잠깐 끊긴 것이면 쓰던 화면 그대로
       on = s === 'on';
       show(on, {
-        on: `${name}와 연결됐어요`,
+        on: `${name}와 연결됐어요` + (slow ? ' (예비 길, 조금 느려요)' : ''),
+        spare: '바로 가는 길이 막혀서 예비 길로 잇는 중이에요...',
         finding: '컴퓨터를 찾는 중이에요...',
         nopet: `컴퓨터와는 이어졌는데 ${name}가 USB로 연결돼 있지 않아요.`,
         away: '컴퓨터가 대답이 없어요. 컴퓨터가 켜져 있고 웹앱이 열려 있는지 확인해 주세요. 계속 찾고 있어요.',
-        blocked: '컴퓨터는 찾았는데 길이 막혀 있어요. 휴대폰과 컴퓨터를 같은 와이파이에 연결해 주세요. 계속 시도하고 있어요.',
         offline: '인터넷이 연결돼 있지 않아요. 연결되면 다시 찾을게요.',
       }[s]);
     },
