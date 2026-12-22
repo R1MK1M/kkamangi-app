@@ -15,6 +15,20 @@ const store = {
 
 const READY = /^[\w-]{22}$/, SCRIPT = /^[\w-]{40,120}$/;
 
+// ---------- 연결 기록: 어디에서 막혔는지 볼 때 ----------
+const notes = [];
+function note(text) {
+  const t = new Date().toTimeString().slice(0, 8);
+  if (notes.push(`${t} ${text}`) > 100) notes.shift();
+  if (!$('logs').hidden) $('logtext').textContent = notes.join('\n');
+}
+$('logbtn').onclick = () => { $('logtext').textContent = notes.join('\n') || '아직 기록이 없어요.'; $('logs').hidden = false; };
+$('logclose').onclick = () => { $('logs').hidden = true; };
+$('logcopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(notes.join('\n')); $('logcopy').textContent = '복사했어요'; }
+  catch (e) { $('logcopy').textContent = '복사하지 못했어요'; }
+};
+
 function openPet() {                    // 펫 안에 들어 있는 페이지를 그대로 열어요
   $('start').hidden = true;
   $('pet').hidden = false;
@@ -39,6 +53,7 @@ function state(s) {
   }[s];
   if (s === 'on' && !opened) openPet();          // 잠깐 끊긴 것이면 쓰던 화면 그대로
   show(s === 'on', text);
+  note(text);
   petOn = s === 'on';
   if (host) host.tell();
 }
@@ -176,9 +191,12 @@ function start(k) {
   worker.onmessage = e => {
     if (e.data.t === 'state') state(e.data.state);
     else if (e.data.t === 'cookie') store.set('kk-' + key, e.data.v);
+    else if (e.data.t === 'log') note(e.data.text);
   };
   worker.postMessage({ t: 'start', pet: PETS[k], cookie: store.get('kk-' + k) });
   $('phone').hidden = false;
+  $('logbtn').hidden = false;
+  note((navigator.userAgent.match(/\(([^)]*)\)/) || ['', ''])[1] + ' ' + (navigator.userAgent.match(/Chrome\/\d+/) || [''])[0]);
   startHost();
 }
 
