@@ -139,7 +139,9 @@ async function session(port) {
   catch (e) { throw Object.assign(new Error('열 수 없음'), { notOpened: true }); }
   let reader = null, beat = 0;
   try {
-    await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+    // 꼭 이 순서로 꺼요. 반대로 끄면 펫이 다시 켜져 버려요
+    await port.setSignals({ requestToSend: false }).catch(() => {});
+    await port.setSignals({ dataTerminalReady: false }).catch(() => {});
     writer = port.writable.getWriter();
     reader = port.readable.getReader();
     lastHeard = 0;
