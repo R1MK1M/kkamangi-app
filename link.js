@@ -103,8 +103,25 @@ const gathered = pc => new Promise(ok => {           // 내 주소를 다 모을
   pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok());
 });
 
+// 바로 가는 길이 왜 안 열렸는지 한 줄로 (주소 자체는 적지 않아요)
+async function whyNot(pc) {
+  const roads = d => (d ? d.sdp : '').split('\n').filter(l => l.startsWith('a=candidate')).map(l => l.trim().split(' ')).map(w => ({ at: w[4], type: w[7] }));
+  const mine = roads(pc.localDescription), yours = roads(pc.remoteDescription);
+  const tell = r => {
+    const home = r.filter(x => x.type === 'host');
+    return `집안 주소 ${home.length}개(이름만 ${home.filter(x => x.at.endsWith('.local')).length}개), 바깥 주소 ${r.filter(x => x.type === 'srflx').length}개`;
+  };
+  const out = r => r.filter(x => x.type === 'srflx' && !x.at.includes(':')).map(x => x.at);
+  const a = out(mine), b = out(yours);
+  let sent = 0, back = 0, came = 0;
+  try {
+    for (const s of (await pc.getStats()).values()) if (s.type === 'candidate-pair') { sent += s.requestsSent || 0; back += s.responsesReceived || 0; came += s.requestsReceived || 0; }
+  } catch (e) {}
+  return `이쪽 ${tell(mine)} / 상대 ${tell(yours)} / 같은 공유기: ${!a.length || !b.length ? '모름' : a.some(x => b.includes(x)) ? '예' : '아니요'} / 두드림 ${sent}번, 대답 ${back}번, 상대가 두드림 ${came}번`;
+}
+
 // 컴퓨터 쪽: 휴대폰이 두드리면 문을 열고, 휴대폰의 요청을 펫에게 전해요
-function hostPhones({ secret, id, ask, petState, onCount, onError }) {
+function hostPhones({ secret, id, ask, petState, onCount, onError, onNote = () => {} }) {
   const stop = new AbortController(), chans = new Set();
   const tell = () => { for (const c of chans) if (c.readyState === 'open') c.send(JSON.stringify({ t: 'pet', ...petState() })); };
 
@@ -126,6 +143,7 @@ function hostPhones({ secret, id, ask, petState, onCount, onError }) {
     stop.signal.addEventListener('abort', quit);
     chans.add(seat);
     onCount(chans.size);
+    onNote('휴대폰이 예비 길로 들어옴');
     try {
       const way = lane(box, k, end.signal);
       await box.put('a-' + tag, tag, { spare: k });
@@ -136,6 +154,7 @@ function hostPhones({ secret, id, ask, petState, onCount, onError }) {
         if (!m) continue;
         const no = n++;
         last = Date.now();
+        if (typeof m.head.why === 'string') onNote('휴대폰이 본 바로 가는 길: ' + m.head.why.slice(0, 300));
         (async () => {
           const r = await answer(m.head) || { head: { t: 'pong' }, body: new Uint8Array(0) };
           last = Date.now();
@@ -154,7 +173,7 @@ function hostPhones({ secret, id, ask, petState, onCount, onError }) {
     ch.bufferedAmountLowThreshold = CH * 4;
     const watch = setInterval(() => { if (Date.now() - heard > 40000) pc.close(), gone(); }, 5000);
     const gone = () => { clearInterval(watch); if (chans.delete(ch)) onCount(chans.size); };
-    ch.onopen = () => { chans.add(ch); onCount(chans.size); tell(); };
+    ch.onopen = () => { onNote('휴대폰이 바로 가는 길로 들어옴'); chans.add(ch); onCount(chans.size); tell(); };
     ch.onclose = () => { gone(); pc.close(); };
     const send = (head, body) => {                    // 머리글 다음에 내용 조각들, 순서대로
       line = line.then(async () => {
@@ -190,7 +209,11 @@ function hostPhones({ secret, id, ask, petState, onCount, onError }) {
         const pc = new RTCPeerConnection(ICE);
         stop.signal.addEventListener('abort', () => pc.close());
         pc.ondatachannel = e => serve(e.channel, pc);
-        pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.close(); };
+        pc.onconnectionstatechange = async () => {
+          if (pc.connectionState !== 'failed') return;
+          onNote('컴퓨터가 본 바로 가는 길: ' + await whyNot(pc));
+          pc.close();
+        };
         await pc.setRemoteDescription(o.obj);
         await pc.setLocalDescription();
         await gathered(pc);
@@ -208,6 +231,7 @@ function hostPhones({ secret, id, ask, petState, onCount, onError }) {
 // 휴대폰 쪽: 컴퓨터의 웹앱을 찾아 이어지고, 끊기면 다시 찾아요
 function visitPet({ secret, id, onState }) {
   let ch = null, pc = null, n = 0, heard = 0, poke = () => {};
+  let why = '';                                      // 바로 가는 길이 막힌 까닭 (컴퓨터의 연결 기록에 한 번 알려요)
   const waiting = new Map();
   const lost = () => { for (const w of waiting.values()) w.no(new Error('끊김')); waiting.clear(); };
 
@@ -234,7 +258,7 @@ function visitPet({ secret, id, onState }) {
   async function connect(box) {
     const tag = hex(rnd(8)), end = new AbortController();
     if (typeof RTCPeerConnection !== 'function') throw Object.assign(new Error('길 없음'), { blocked: true });
-    pc = new RTCPeerConnection(ICE);
+    const mine = pc = new RTCPeerConnection(ICE);
     const c = pc.createDataChannel('pet');
     listen(c);
     const opened = new Promise((ok, no) => {
@@ -248,7 +272,8 @@ function visitPet({ secret, id, onState }) {
     const a = await box.get('a-' + tag, '', 25, end.signal);
     if (!a || !a.obj) throw Object.assign(new Error('컴퓨터 없음'), { away: true });
     await pc.setRemoteDescription(a.obj);
-    await Promise.race([opened, nap(12000).then(() => { throw Object.assign(new Error('길 없음'), { blocked: true }); })]);
+    try { await Promise.race([opened, nap(12000).then(() => { throw Object.assign(new Error('길 없음'), { blocked: true }); })]); }
+    catch (e) { why = await whyNot(mine); mine.close(); throw e; }
     return c;
   }
 
@@ -261,10 +286,12 @@ function visitPet({ secret, id, onState }) {
     if (!a || !a.obj || !a.obj.spare) throw Object.assign(new Error('컴퓨터 없음'), { away: true });
     const way = lane(box, a.obj.spare, end.signal);
     let seq = 0, busy = 0, petOn = false, linked = false;
+    let better = null, tries = 0, nextTry = Date.now() + 10000, trying = false;
     const queue = [];
     const talk = async (head, limit) => {            // 편지 하나 보내고 답장 기다리기
       const no = seq++, t0 = Date.now();
       let bad = 0, reply = null;
+      if (why) { head = { ...head, why }; why = ''; }
       const sent = way.send('u', no, head).catch(e => { end.abort(); throw e; });
       sent.catch(() => {});
       while (!reply) {
@@ -274,7 +301,7 @@ function visitPet({ secret, id, onState }) {
       }
       heard = Date.now();
       petOn = reply.head.pet.on;
-      if (ch && !end.signal.aborted) onState(petOn ? 'on' : 'nopet', reply.head.pet.name, true);
+      if (ch === line && !end.signal.aborted) onState(petOn ? 'on' : 'nopet', reply.head.pet.name, true);
       return reply;
     };
     const line = {
@@ -294,15 +321,29 @@ function visitPet({ secret, id, onState }) {
       linked = true;
       while (!end.signal.aborted) {
         await Promise.race([nap(2000), new Promise(r => { poke = r; })]);
+        if (better) {                                // 바로 가는 길이 열렸어요: 새 요청은 그쪽으로, 보내던 것만 마무리
+          if (better.readyState !== 'open') { better = null; ch = line; continue; }
+          if (ch !== better) { ch = better; onState(petOn ? 'on' : 'nopet'); }
+          if (busy) { better.send('{"t":"ping"}'); continue; }
+          return better;
+        }
         if (document.hidden) continue;
+        if (!trying && Date.now() > nextTry) {       // 예비 길은 임시예요. 바로 가는 길을 뒤에서 계속 두드려요
+          trying = true;
+          connect(box).then(c => { better = c; poke(); }, () => {}).finally(() => {
+            trying = false;
+            nextTry = Date.now() + [20000, 60000, 180000][Math.min(tries++, 2)];
+          });
+        }
         if (Date.now() - heard > 150000) break;      // 오래 쉬었으면 컴퓨터가 자리를 정리했을 거예요
         if (Date.now() - heard > (petOn ? 20000 : 6000)) await talk({ t: 'ping' }, 20000);
       }
     } catch (e) { if (!linked) throw e; }
-    finally { ch = null; end.abort(); lost(); }
+    finally { end.abort(); if (!better || ch !== better) { ch = null; lost(); } }
+    return better && better.readyState === 'open' ? better : null;
   }
 
-  // 직접 가는 길이 막혔던 곳이면 10분 동안은 바로 예비 길로 가요
+  // 방금 막혔던 곳이면 10분 동안은 예비 길로 먼저 이어 놓고, 바로 가는 길은 뒤에서 두드려요
   let spareUntil = 0;
   try { spareUntil = Number(localStorage.getItem('spare')) || 0; } catch (e) {}
 
@@ -323,11 +364,15 @@ function visitPet({ secret, id, onState }) {
           }
         }
         if (!c) {
-          await detour(box);
-          onState('finding');
-          await nap(1000);
-          continue;
+          c = await detour(box);
+          if (!c) {
+            onState('finding');
+            await nap(1000);
+            continue;
+          }
         }
+        spareUntil = 0;
+        try { localStorage.removeItem('spare'); } catch (e) {}
         heard = Date.now();
         ch = c;
         while (c.readyState === 'open' && Date.now() - heard < 15000) {      // 5초마다 안부 묻기

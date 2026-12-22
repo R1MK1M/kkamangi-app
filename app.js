@@ -74,6 +74,7 @@ function startHost() {
   host = hostPhones({
     secret, id, ask: askPet, petState: () => ({ name: PETS[key].name, on: petOn }),
     onCount: n => { phones = n; $('phone').textContent = n ? `휴대폰 ${n}대 연결됨` : '휴대폰 연결'; $('count').textContent = n ? `지금 ${n}대가 연결돼 있어요.` : '아직 연결된 휴대폰이 없어요.'; },
+    onNote: note,
     onError: t => { if (t) $('count').textContent = t; },
   });
 }
