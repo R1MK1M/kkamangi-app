@@ -1,7 +1,7 @@
 'use strict';
 const PETS = {
-  kkamangi: { name: '까망이', vid: 0x303A, pid: 0x1001, baud: 115200 },
-  yeongsu: { name: '영수', vid: 0x1A86, pid: 0x55D3, baud: 921600 },
+  kkamangi: { name: '까망이', vid: 0x303A, pid: 0x1001, baud: 115200, chunk: 500 },
+  yeongsu: { name: '영수', vid: 0x1A86, pid: 0x55D3, baud: 921600, chunk: 60 },
 };
 const $ = id => document.getElementById(id);
 const tab = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');

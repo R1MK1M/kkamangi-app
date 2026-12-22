@@ -1,7 +1,6 @@
 // 펫과 USB로 이야기하는 곳. (화면이 가려져도 느려지지 않게 따로 돌려요)
 // 주고받는 모양은 AIPet/usb_link.h 와 같아요: 0x01 + 종류 한 글자 + base64 내용 + 줄바꿈
 'use strict';
-const CHUNK = 500;
 const ALLOWED = ['api.anthropic.com', 'script.google.com', 'script.googleusercontent.com'];   // 펫이 갈 수 있는 곳
 const enc = new TextEncoder(), dec = new TextDecoder();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +30,10 @@ const frame = (t, d) => enc.encode('\x01' + t + b64(d) + '\n');
 const write = d => writer ? writer.write(d) : Promise.reject(new Error('끊김'));
 
 // 조각마다 펫이 받았다고 할 때까지 기다려요 (펫의 작은 메모리가 넘치지 않게)
+// 영수는 USB 칩에서 온 글자를 128글자짜리 칸에 받아요. 조각이 그보다 길면 바쁠 때 가운데가 빠지는데도
+// 받았다고 대답해서 글이 깨져요. 그래서 영수에게는 한 조각이 이 칸 안에 다 들어가게 짧게 보내요 (app.js의 chunk)
 function chunks(t, data, g) {
+  const CHUNK = pet.chunk;
   return locked('chunk', async () => {
     for (let i = 0; i < Math.max(1, data.length); i += CHUNK) {
       if (g !== gen) throw new Error('끊김');
@@ -78,8 +80,10 @@ async function internet(id, head, body, g) {         // 펫 대신 인터넷에 
       out = new Uint8Array(await r.arrayBuffer());
       code = r.status;
     }
+    let odd = '';
+    if (where === 'AI') try { JSON.parse(dec.decode(out)); } catch (e) { odd = ', 대답 모양이 이상함'; }
     const why = where === 'AI' && code >= 400 ? ' ' + dec.decode(out).slice(0, 300) : '';
-    log(`${where}에 다녀옴: 결과 ${code}, 보낸 글 ${body.length}, 받은 글 ${out.length}, ${Date.now() - t0}ms${why}`);
+    log(`${where}에 다녀옴: 결과 ${code}, 보낸 글 ${body.length}, 받은 글 ${out.length}, ${Date.now() - t0}ms${odd}${why}`);
   } catch (e) {                                       // 인터넷이 안 됨: -1
     log(e instanceof SyntaxError ? `펫의 부탁이 오다가 깨짐 (머리 ${head.length}, 내용 ${body.length})` : `${where}에 못 감: ${e.name} ${e.message}, ${Date.now() - t0}ms`);
   }
