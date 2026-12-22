@@ -2,7 +2,7 @@
 'use strict';
 const BASE = new URL('./', self.location).pathname;
 const FILES = ['', 'index.html', 'app.js', 'worker.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-const CACHE = 'pet-app-1';
+const CACHE = 'pet-app-2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => BASE + f))).then(() => self.skipWaiting()));
@@ -39,8 +39,13 @@ async function toPet(req, tab, path) {
       : new Response('펫과 연결이 끊겼어요. USB 케이블을 확인해 주세요', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   const headers = new Headers({ 'Content-Type': r.type, 'Cache-Control': 'no-store' });
-  for (const [k, v] of r.heads) headers.set(k, v);
-  return new Response([204, 304].includes(r.code) ? null : r.body, { status: r.code, headers });
+  const here = `${BASE}pet/${tab}/`;                        // 펫 페이지의 "/..." 링크가 이 화면으로 오게
+  for (const [k, v] of r.heads) headers.set(k, k === 'Location' && v.startsWith('/') ? here + v.slice(1) : v);
+  let body = r.body;
+  if (r.type.startsWith('text/html')) {
+    body = new TextDecoder().decode(body).replace(/\b(href|src|action)=(["']?)\/(?!\/)/g, (_, a, q) => `${a}=${q}${here}`);
+  }
+  return new Response([204, 304].includes(r.code) ? null : body, { status: r.code, headers });
 }
 
 self.addEventListener('fetch', e => {
