@@ -1,0 +1,2 @@
+{"name":"까망이와 영수","short_name":"까망이","lang":"ko","start_url":"./","scope":"./","display":"standalone","background_color":"#111111","theme_color":"#111111",
+"icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.anthropic.com https://script.google.com https://script.googleusercontent.com">
+<meta name="theme-color" content="#111111">
+<title>까망이와 영수</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#111;color:#eee;font-family:sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#1b1b1b;font-size:14px}
+#dot{flex:none;width:10px;height:10px;border-radius:50%;background:#777}#dot.on{background:#3ecf6b}
+#status{flex:1}
+#change{background:none;border:1px solid #555;color:#ccc;border-radius:8px;padding:5px 10px;cursor:pointer}
+main{flex:1;position:relative;min-height:0}
+#start{max-width:420px;margin:12vh auto 0;padding:0 24px;text-align:center;line-height:1.6}
+#start img{width:120px}h1{color:#FFB800;font-size:24px}
+#buttons button{display:block;width:100%;margin:12px 0;padding:14px;border:0;border-radius:12px;background:#FFB800;color:#111;font-size:18px;cursor:pointer}
+small{color:#999}
+iframe{width:100%;height:100%;border:0;display:block}
+#cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#111d;line-height:1.6}
+</style></head><body>
+<header><span id="dot"></span><span id="status" role="status">준비하는 중...</span><button id="change" hidden>다른 펫</button></header>
+<main>
+<div id="start"><img src="icon.svg" alt=""><h1>까망이와 영수</h1>
+<div id="buttons" hidden><button id="kkamangi">까망이 연결</button><button id="yeongsu">영수 연결</button></div>
+<small>펫을 USB로 꽂고 눌러 주세요. 처음 한 번은 목록에서 펫을 골라야 해요.</small></div>
+<iframe id="pet" title="펫 페이지" hidden></iframe>
+<div id="cover" hidden></div>
+</main>
+<script src="app.js"></script>
+</body></html>
